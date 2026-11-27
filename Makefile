@@ -1,2 +1,11 @@
+PRODUCTS ?= airstrip camfunge ibumble kittie-dtp rp-808
+
+casks:
+	mkdir -p Casks
+	for p in $(PRODUCTS); do bin/gencask "https://sub.space/products/$$p/download/SHA256SUMS" "https://sub.space/products/$$p" $$p Casks || exit 1; done
+
 test:
-	find Casks -name *.rb -exec brew audit --new-formula {} \;
+	bin/test-gencask https://sub.space/products/rp-808
+	brew style Casks
+
+.PHONY: casks test

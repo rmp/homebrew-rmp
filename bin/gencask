@@ -1,0 +1,133 @@
+#!/bin/bash
+# Usage: gencask SHA256SUMS_URL PRODUCT_URL PRODUCT OUT_DIR
+# Writes OUT_DIR/<product>.rb (and <product>-plugin.rb); downloads are resolved next to SHA256SUMS_URL.
+set -euo pipefail
+
+sums_url=$1 homepage=$2 product=$3 out_dir=$4
+download_url=${sums_url%/*}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+files() { awk '{n=$2; sub(/^\*/, "", n); print n}' "$work/SHA256SUMS"; }
+sum_of() { awk -v f="$1" '{n=$2; sub(/^\*/, "", n)} n == f {print $1}' "$work/SHA256SUMS"; }
+prefix_of() { echo "${1%%_*}"; }
+version_of() { local b=${1#*_}; echo "${b%%_*}"; }
+latest_version() { sed 's/^[^_]*_//; s/_.*//' | sort -V | tail -1; }
+
+fetch_verified() {
+  curl -fsSL -o "$2" "$download_url/$1"
+  echo "$(sum_of "$1")  $2" | shasum -a 256 -c --quiet
+}
+
+app_in_dmg() {
+  local mnt=$work/mnt app
+  mkdir "$mnt"
+  hdiutil attach -quiet -nobrowse -readonly -noverify -mountpoint "$mnt" "$1"
+  app=$(find "$mnt" -maxdepth 1 -name '*.app' -exec basename {} \; | sort | head -1)
+  hdiutil detach -quiet "$mnt"
+  echo "$app"
+}
+
+status=$(curl -sSL -o "$work/SHA256SUMS" -w '%{http_code}' "$sums_url")
+if [ "$status" = 404 ]; then
+  echo "gencask: no SHA256SUMS for $product, skipping" >&2
+  exit 0
+elif [ "$status" -ge 400 ]; then
+  echo "gencask: HTTP $status fetching $sums_url" >&2
+  exit 1
+fi
+
+dmgs=$(files | grep '_macos_[^_]*\.dmg$' || true)
+if [ -z "$dmgs" ]; then
+  echo "gencask: no macOS dmg for $product, skipping" >&2
+  exit 0
+fi
+version=$(latest_version <<<"$dmgs")
+at_version() { grep "^[^_]*_${version}_macos_$1\.dmg$" <<<"$dmgs" | head -1 || true; }
+arm=$(at_version arm64)
+intel=$(at_version x64)
+universal=$(at_version universal)
+dmg=${arm:-${intel:-$universal}}
+
+plugins=$(files | grep -- '-plugin_[^_]*_macos_universal\.zip$' || true)
+plugin=
+[ -z "$plugins" ] || plugin=$(grep "_$(latest_version <<<"$plugins")_" <<<"$plugins" | head -1)
+
+fetch_verified "$dmg" "$work/app.dmg"
+app=$(app_in_dmg "$work/app.dmg")
+if [ -z "$app" ]; then
+  echo "gencask: no .app found in $dmg" >&2
+  exit 1
+fi
+name=${app%.app}
+title=$(curl -fsSL "$homepage" | sed -n 's:.*<title>\(.*\) | sub\.space</title>.*:\1:p')
+if [ -z "$title" ]; then
+  echo "gencask: no <title> at $homepage" >&2
+  exit 1
+fi
+tagline=${title#"$name "}
+desc=$(printf %s "${tagline:0:1}" | tr '[:lower:]' '[:upper:]')${tagline:1}
+prefix=$(prefix_of "$dmg")
+
+{
+  if [ -n "$arm" ] && [ -n "$intel" ]; then
+    url_arch='#{arch}'
+    cat <<EOF
+cask "$product" do
+  arch arm: "arm64", intel: "x64"
+
+  version "$version"
+  sha256 arm:   "$(sum_of "$arm")",
+         intel: "$(sum_of "$intel")"
+EOF
+  else
+    url_arch=${dmg%.dmg}; url_arch=${url_arch##*_}
+    cat <<EOF
+cask "$product" do
+  version "$version"
+  sha256 "$(sum_of "$dmg")"
+EOF
+  fi
+  cat <<EOF
+
+  url "$download_url/${prefix}_#{version}_macos_${url_arch}.dmg"
+  name "$name"
+  desc "$desc"
+  homepage "$homepage"
+
+EOF
+  case $url_arch in
+    arm64) echo '  depends_on arch: :arm64' ;;
+    x64) echo '  depends_on arch: :x86_64' ;;
+  esac
+  cat <<EOF
+  depends_on :macos
+
+  app "$app"
+end
+EOF
+} > "$out_dir/$product.rb"
+
+[ -n "$plugin" ] || exit 0
+
+fetch_verified "$plugin" "$work/plugin.zip"
+{
+  cat <<EOF
+cask "$product-plugin" do
+  version "$(version_of "$plugin")"
+  sha256 "$(sum_of "$plugin")"
+
+  url "$download_url/$(prefix_of "$plugin")_#{version}_macos_universal.zip"
+  name "$name plugin"
+  desc "$desc plugin"
+  homepage "$homepage"
+
+  depends_on :macos
+
+EOF
+  bundles=$(zipinfo -1 "$work/plugin.zip" | sed -nE 's:^([^/]*\.(vst3|component|clap))/$:\1:p' | sort)
+  for bundle in $(grep '\.component$' <<<"$bundles"); do echo "  audio_unit_plugin \"$bundle\""; done
+  for bundle in $(grep '\.vst3$' <<<"$bundles"); do echo "  vst3_plugin \"$bundle\""; done
+  for bundle in $(grep '\.clap$' <<<"$bundles"); do echo "  artifact \"$bundle\", target: \"~/Library/Audio/Plug-Ins/CLAP/$bundle\""; done
+  echo end
+} > "$out_dir/$product-plugin.rb"

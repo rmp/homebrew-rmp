@@ -1,0 +1,28 @@
+#!/bin/bash
+# Usage: test-gencask PRODUCT_URL  (a published product with a *_macos_*.dmg)
+set -euo pipefail
+product_url=$1
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+download=$work/products/demo/download
+mkdir -p "$download" "$work/Casks"
+curl -fsSL -o "$work/SHA256SUMS" "$product_url/download/SHA256SUMS"
+dmg=$(awk '{print $2}' "$work/SHA256SUMS" | grep '_macos_.*\.dmg$' | head -1)
+prefix=${dmg%%_*}
+curl -fsSL -o "$work/real.dmg" "$product_url/download/$dmg"
+curl -fsSL -o "$work/products/demo/index.html" "$product_url/"
+
+for f in "${prefix}_0.1.9_macos_arm64.dmg" "${prefix}_0.1.9_macos_x64.dmg" "${prefix}_0.1.10_macos_arm64.dmg"; do
+  cp "$work/real.dmg" "$download/$f"
+done
+(cd "$download" && shasum -a 256 *.dmg > SHA256SUMS)
+
+"$(dirname "$0")/gencask" "file://$download/SHA256SUMS" "file://$work/products/demo/index.html" demo "$work/Casks"
+cask=$work/Casks/demo.rb
+cat "$cask"
+
+grep -q 'version "0.1.10"' "$cask"
+grep -q 'depends_on arch: :arm64' "$cask"
+! grep -q 'intel:' "$cask"
+echo PASS
