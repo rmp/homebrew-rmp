@@ -1,4 +1,4 @@
-PRODUCTS ?= airstrip camfunge ibumble kittie-dtp rp-808
+PRODUCTS ?= airstrip camfunge ibumble kittie-dtp rp-808 xainon
 
 casks:
 	mkdir -p Casks
