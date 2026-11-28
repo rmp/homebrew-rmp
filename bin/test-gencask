@@ -25,4 +25,13 @@ cat "$cask"
 grep -q 'version "0.1.10"' "$cask"
 grep -q 'depends_on arch: :arm64' "$cask"
 ! grep -q 'intel:' "$cask"
+
+rm "$download"/*.dmg
+cp "$work/real.dmg" "$download/${prefix}_0.2.0_aarch64.dmg"
+(cd "$download" && shasum -a 256 *.dmg > SHA256SUMS)
+"$(dirname "$0")/gencask" "file://$download/SHA256SUMS" "file://$work/products/demo/index.html" demo "$work/Casks"
+cat "$cask"
+grep -q 'version "0.2.0"' "$cask"
+grep -q "url \"file://$download/${prefix}_#{version}_aarch64.dmg\"" "$cask"
+grep -q 'depends_on arch: :arm64' "$cask"
 echo PASS

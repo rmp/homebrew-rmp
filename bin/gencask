@@ -37,16 +37,16 @@ elif [ "$status" -ge 400 ]; then
   exit 1
 fi
 
-dmgs=$(files | grep '_macos_[^_]*\.dmg$' || true)
+dmgs=$(files | grep -E '_(macos_[^_]*|aarch64)\.dmg$' || true)
 if [ -z "$dmgs" ]; then
   echo "gencask: no macOS dmg for $product, skipping" >&2
   exit 0
 fi
 version=$(latest_version <<<"$dmgs")
-at_version() { grep "^[^_]*_${version}_macos_$1\.dmg$" <<<"$dmgs" | head -1 || true; }
-arm=$(at_version arm64)
-intel=$(at_version x64)
-universal=$(at_version universal)
+at_version() { grep -E "^[^_]*_${version}_($1)\.dmg$" <<<"$dmgs" | head -1 || true; }
+arm=$(at_version 'macos_arm64|aarch64')
+intel=$(at_version macos_x64)
+universal=$(at_version macos_universal)
 dmg=${arm:-${intel:-$universal}}
 
 plugins=$(files | grep -- '-plugin_[^_]*_macos_universal\.zip$' || true)
@@ -72,6 +72,7 @@ prefix=$(prefix_of "$dmg")
 {
   if [ -n "$arm" ] && [ -n "$intel" ]; then
     url_arch='#{arch}'
+    url_file="${prefix}_#{version}_macos_#{arch}.dmg"
     cat <<EOF
 cask "$product" do
   arch arm: "arm64", intel: "x64"
@@ -82,6 +83,7 @@ cask "$product" do
 EOF
   else
     url_arch=${dmg%.dmg}; url_arch=${url_arch##*_}
+    url_file="${prefix}_#{version}_${dmg#*_*_}"
     cat <<EOF
 cask "$product" do
   version "$version"
@@ -90,14 +92,14 @@ EOF
   fi
   cat <<EOF
 
-  url "$download_url/${prefix}_#{version}_macos_${url_arch}.dmg"
+  url "$download_url/$url_file"
   name "$name"
   desc "$desc"
   homepage "$homepage"
 
 EOF
   case $url_arch in
-    arm64) echo '  depends_on arch: :arm64' ;;
+    arm64|aarch64) echo '  depends_on arch: :arm64' ;;
     x64) echo '  depends_on arch: :x86_64' ;;
   esac
   cat <<EOF
