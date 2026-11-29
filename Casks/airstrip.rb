@@ -1,6 +1,6 @@
 cask "airstrip" do
-  version "0.1.0"
-  sha256 "d39e8ec15ea4c94bd9561b3e52ff2095e863d8a851695e1c631be1260e16c6a5"
+  version "0.3.2"
+  sha256 "01996cb40215cd3e44c46060a41a706f3275b9ad758810635533aa6848d801b8"
 
   url "https://sub.space/products/airstrip/download/Airstrip_#{version}_macos_arm64.dmg"
   name "Airstrip"
