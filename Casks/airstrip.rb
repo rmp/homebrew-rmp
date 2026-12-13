@@ -1,8 +1,8 @@
 cask "airstrip" do
-  version "0.3.2"
-  sha256 "01996cb40215cd3e44c46060a41a706f3275b9ad758810635533aa6848d801b8"
+  version "0.5.0"
+  sha256 "7c36b4e37b5d6d0c4fbab8e9b4808599851b320726bad28c0ab9e4d3ea3cc4aa"
 
-  url "https://sub.space/products/airstrip/download/Airstrip_#{version}_macos_arm64.dmg"
+  url "https://sub.space/products/airstrip/download/Airstrip_#{version}_aarch64.dmg"
   name "Airstrip"
   desc "Arcade dogfighting"
   homepage "https://sub.space/products/airstrip"
