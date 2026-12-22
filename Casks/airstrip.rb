@@ -1,6 +1,6 @@
 cask "airstrip" do
-  version "0.5.0"
-  sha256 "7c36b4e37b5d6d0c4fbab8e9b4808599851b320726bad28c0ab9e4d3ea3cc4aa"
+  version "0.6.0"
+  sha256 "68bd2ce2b643f9b78cc457e4165ee0ddeadbd62a27e0a49e977de2b98565796b"
 
   url "https://sub.space/products/airstrip/download/Airstrip_#{version}_aarch64.dmg"
   name "Airstrip"
