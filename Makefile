@@ -1,4 +1,4 @@
-PRODUCTS ?= airstrip camfunge ibumble kittie-dtp rp-808 xainon fugue
+PRODUCTS ?= airstrip camfunge ibumble kittie-dtp rp-808 xainon fugue mahler
 
 casks:
 	mkdir -p Casks
