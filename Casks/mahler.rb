@@ -1,6 +1,6 @@
 cask "mahler" do
-  version "0.2.0"
-  sha256 "354c68671f8eeacbdb40530f093a8901f0042fdc0266bcd8fcdc8df83d8a947f"
+  version "0.4.2"
+  sha256 "420def78091e3df2c4802f34a212633514ddd4209b85b846645b6146364449d3"
 
   url "https://sub.space/products/mahler/download/Mahler_#{version}_macos_arm64.dmg"
   name "Mahler"
